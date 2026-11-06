@@ -1,14 +1,48 @@
 # canopy/net-info
 
-The **native implementation** of `canopy/native`'s `Native.NetInfo` capability, packaged for
-`canopy-native` **autolinking** (AUTO-D-JNI). This package is the native analogue of a web
-capability that ships its own `external/*.js`: it carries its own native impl under
-`native/android/NetInfoModule.java` and DECLARES it in `native.json`.
+Ask whether there is an internet-capable connection and over which transport (`"wifi"`, `"cellular"`, `"ethernet"` or `"none"`). Android needs `ACCESS_NETWORK_STATE`, which `native.json` declares.
 
-Adding `canopy/net-info` to an app's dependencies is all it takes — `canopy-native` discovers it in the
-dependency graph, folds its `native/android` sources into the app build, and generates the
-`registerModule("NetInfo")` call, with **zero edits to `canopy/native` or the host shell**.
+Under CONSOLIDATION rule R1 (`canopy/native/plans/CONSOLIDATION.md`) the package owns every part
+of the capability:
 
-The pure-Canopy side (`Native.NetInfo`) is exposed by `canopy/native` core (so existing apps that
-`import Native.NetInfo` keep working unchanged); this package supplies only the native impl + manifest.
-There is no iOS impl yet (Android-only capability); when one lands it goes in `native/ios/`.
+| Part | File |
+|---|---|
+| Canopy API | `src/NetInfo.can` (module `NetInfo`) |
+| Android impl | `native/android/NetInfoModule.java` |
+| iOS impl | `native/ios/CanopyNetInfoModule.mm` ([MAC-VALIDATE]: not compiled on a Mac yet) |
+| Autolink manifest | `native.json` (module `NetInfo`, kind `jni`) |
+
+## Usage
+
+Add `canopy/net-info` to the app's dependencies and import the module:
+
+```elm
+import NetInfo
+import Task
+
+Task.attempt GotNetInfo NetInfo.status
+```
+
+`canopy-native` finds the package in the dependency graph, adds its `native/android` and
+`native/ios` sources to the app build and generates the `registerModule("NetInfo")` call. No edits to
+`canopy/native` or the host shell are needed. Without the native module linked (a web build) the
+call fails with `Native.Module.ModuleNotFound "NetInfo"`.
+
+## Wire contract
+
+| Method | Args | Reply |
+|---|---|---|
+| `status` | `{}` | `{"connected": Bool, "kind": "wifi" \| "cellular" \| "ethernet" \| "none"}` |
+
+Errors use the shared `{"code", "message"}` shape (`com.canopyhost.ModuleReply`), which
+`Native.Module` reports as `Rejected "code:message"`.
+
+## Tests
+
+```sh
+canopy test tests/
+```
+
+`Native.Testing.Host` (canopy/native) stands in for the host dispatcher: the tests check the
+module and method names, the args JSON, the reply decoding, a rejection and the
+`ModuleNotFound` failure.

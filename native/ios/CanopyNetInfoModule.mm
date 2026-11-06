@@ -1,4 +1,4 @@
-// CanopyNetInfoModule.mm — the iOS host module behind Native.NetInfo (module "NetInfo").
+// CanopyNetInfoModule.mm — the iOS module behind canopy/net-info (module "NetInfo").
 //
 // iOS analog of android/.../modules/NetInfoModule.java. Adopts the §4.1 CanopyModule protocol;
 // the §4.2 CanopyNativeModuleBridge wraps it into a canopy::NativeModule and registers it, so

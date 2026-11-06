@@ -1,0 +1,55 @@
+module Test.NetInfo exposing (main)
+
+{-| Device-free contract tests for `NetInfo`.
+
+`Native.Testing.Host` stands in for the host dispatcher, so these check the wire contract that
+`native/android/NetInfoModule.java` and `native/ios/CanopyNetInfoModule.mm` implement: module "NetInfo", the
+method name, the args JSON, the reply decoding, and the failures an app sees.
+
+Run with:  canopy test tests/
+
+-}
+
+import Expect
+import Json.Encode as Encode
+import Native.Module as NM
+import Native.Testing.Host as Host
+import NetInfo
+import Task
+import Test exposing (Test, asyncTest, describe)
+
+
+main : Test
+main =
+    describe "NetInfo"
+        [ asyncTest "status sends {} to NetInfo.status and decodes the reply"
+            (Host.run [ ( "NetInfo", "status", Host.ok (Encode.object [ ( "connected", Encode.bool True ), ( "kind", Encode.string "wifi" ) ]) ) ] NetInfo.status
+                |> Task.map (Expect.equal ( Ok { connected = True, kind = "wifi" }, [ "NetInfo.status {}" ] ))
+                |> Task.mapError never
+            )
+        , asyncTest "a reply of the wrong shape fails with Decode"
+            (Host.run [ ( "NetInfo", "status", Host.ok (Encode.object []) ) ] NetInfo.status
+                |> Task.map (Tuple.first >> isDecodeError >> Expect.equal True)
+                |> Task.mapError never
+            )
+        , asyncTest "a host that rejects reports its code and message"
+            (Host.run [ ( "NetInfo", "status", Host.fail "rejected" "no application context" ) ] NetInfo.status
+                |> Task.map (Tuple.first >> Expect.equal (Err (NM.Rejected "rejected:no application context")))
+                |> Task.mapError never
+            )
+        , asyncTest "without the native module it fails with ModuleNotFound \"NetInfo\""
+            (Host.runWithoutHost NetInfo.status
+                |> Task.map (Expect.equal (Err (NM.ModuleNotFound "NetInfo")))
+                |> Task.mapError never
+            )
+        ]
+
+
+isDecodeError : Result NM.Error a -> Bool
+isDecodeError result =
+    case result of
+        Err (NM.Decode _) ->
+            True
+
+        _ ->
+            False
